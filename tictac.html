@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic Tac Toe</title>
+<style>
+    body {
+        margin: 0;
+        padding: 0;
+        font-family: Arial, sans-serif;
+        background: url('https://raggedy-bits.com/wp-content/uploads/2024/01/XOX-Heart-Block-White-Raggedy-Bits-750x750.png') no-repeat center center fixed;
+        background-size: cover;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        color: #f8f3f3;
+        text-shadow: 2px 2px 4px rgba(242, 236, 236, 0.7);
+    }
+
+    h1 {
+        margin-bottom: 20px;
+    }
+
+    .game-mode {
+        margin-bottom: 15px;
+    }
+
+    select {
+        padding: 10px;
+        font-size: 1rem;
+        border-radius: 6px;
+        border: none;
+        outline: none;
+        cursor: pointer;
+    }
+
+    .board {
+        display: grid;
+        grid-template-columns: repeat(3, 100px);
+        grid-template-rows: repeat(3, 100px);
+        gap: 5px;
+        margin-top: 20px;
+    }
+
+    .cell {
+        background: rgba(255, 255, 255, 0.8);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2.5rem;
+        font-weight: bold;
+        cursor: pointer;
+        border-radius: 8px;
+        color: #333;
+        transition: background 0.3s;
+    }
+
+    .cell:hover {
+        background: rgba(255, 255, 255, 1);
+    }
+
+    .status {
+        margin-top: 20px;
+        font-size: 1.2rem;
+        text-align: center;
+        background: rgba(0,0,0,0.5);
+        padding: 10px 15px;
+        border-radius: 8px;
+    }
+
+    .reset-btn {
+        margin-top: 15px;
+        padding: 10px 20px;
+        font-size: 1rem;
+        border-radius: 8px;
+        border: none;
+        background: #ff0000;
+        color: #fff;
+        cursor: pointer;
+        transition: background 0.3s;
+    }
+
+    .reset-btn:hover {
+        background: #e68900;
+    }
+
+    /* Game Over Popup */
+    .overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.8);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+        z-index: 100;
+        color: #fff;
+        font-size: 2rem;
+        display: none;
+    }
+
+    .overlay button {
+        margin-top: 20px;
+        padding: 12px 25px;
+        font-size: 1.2rem;
+        background: #ff9800;
+        border: none;
+        border-radius: 8px;
+        color: white;
+        cursor: pointer;
+    }
+
+    .overlay button:hover {
+        background: #e68900;
+    }
+</style>
+</head>
+<body>
+
+<h1>Tic Tac Toe</h1>
+
+<div class="game-mode">
+    <label for="mode">Choose Mode: </label>
+    <select id="mode">
+        <option value="player">Player vs Player</option>
+        <option value="computer">Player vs Computer</option>
+    </select>
+</div>
+
+<div class="board" id="board"></div>
+
+<div class="status" id="status">Player X's Turn</div>
+<button class="reset-btn" onclick="resetGame()">Reset Game</button>
+
+<!-- Game Over Overlay -->
+<div class="overlay" id="overlay">
+    <div id="gameOverMessage"></div>
+    <button onclick="restartFromOverlay()">Play Again</button>
+</div>
+
+<script>
+    const boardElement = document.getElementById('board');
+    const statusElement = document.getElementById('status');
+    const modeSelect = document.getElementById('mode');
+    const overlay = document.getElementById('overlay');
+    const gameOverMessage = document.getElementById('gameOverMessage');
+
+    let board = Array(9).fill('');
+    let currentPlayer = 'X';
+    let gameActive = true;
+    let mode = 'player';
+
+    const winningCombinations = [
+        [0,1,2], [3,4,5], [6,7,8],
+        [0,3,6], [1,4,7], [2,5,8],
+        [0,4,8], [2,4,6]
+    ];
+
+    modeSelect.addEventListener('change', () => {
+        mode = modeSelect.value;
+        resetGame();
+    });
+
+    function createBoard() {
+        boardElement.innerHTML = '';
+        board.forEach((cell, index) => {
+            const cellElement = document.createElement('div');
+            cellElement.classList.add('cell');
+            cellElement.dataset.index = index;
+            cellElement.textContent = cell;
+            cellElement.addEventListener('click', handleCellClick);
+            boardElement.appendChild(cellElement);
+        });
+    }
+
+    function handleCellClick(e) {
+        const index = e.target.dataset.index;
+        if (board[index] !== '' || !gameActive) return;
+
+        board[index] = currentPlayer;
+        e.target.textContent = currentPlayer;
+
+        if (checkWinner()) {
+            showGameOver(`Player ${currentPlayer} Wins!`);
+            return;
+        }
+
+        if (board.every(cell => cell !== '')) {
+            showGameOver(`It's a Draw!`);
+            return;
+        }
+
+        currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+        statusElement.textContent = `Player ${currentPlayer}'s Turn`;
+
+        if (mode === 'computer' && currentPlayer === 'O' && gameActive) {
+            setTimeout(computerMove, 500);
+        }
+    }
+
+    function computerMove() {
+        let availableCells = board.map((cell, index) => cell === '' ? index : null).filter(i => i !== null);
+        let randomIndex = availableCells[Math.floor(Math.random() * availableCells.length)];
+        board[randomIndex] = 'O';
+        document.querySelector(`.cell[data-index='${randomIndex}']`).textContent = 'O';
+
+        if (checkWinner()) {
+            showGameOver(`Player O Wins!`);
+            return;
+        }
+
+        if (board.every(cell => cell !== '')) {
+            showGameOver(`It's a Draw!`);
+            return;
+        }
+
+        currentPlayer = 'X';
+        statusElement.textContent = `Player ${currentPlayer}'s Turn`;
+    }
+
+    function checkWinner() {
+        return winningCombinations.some(combination => {
+            return combination.every(index => board[index] === currentPlayer);
+        });
+    }
+
+    function resetGame() {
+        board = Array(9).fill('');
+        currentPlayer = 'X';
+        gameActive = true;
+        overlay.style.display = 'none';
+        statusElement.textContent = `Player ${currentPlayer}'s Turn`;
+        createBoard();
+    }
+
+    function showGameOver(message) {
+        gameActive = false;
+        gameOverMessage.textContent = message;
+        overlay.style.display = 'flex';
+    }
+
+    function restartFromOverlay() {
+        resetGame();
+    }
+
+    createBoard();
+</script>
+
+</body>
+</html>
